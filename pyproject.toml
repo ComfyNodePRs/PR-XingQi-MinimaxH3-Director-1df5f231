@@ -12,7 +12,7 @@ Homepage = "https://github.com/xingqihantu/XingQi-MinimaxH3-Director"
 
 [tool.comfy]
 # Replace with the PublisherId shown on your Comfy Registry account before `comfy node publish`.
-PublisherId = ""
+PublisherId = "xingqihantu"
 DisplayName = "XingQi-MinimaxH3-Director"
 Icon = ""
 # Optional: restrict what gets packed when publishing.
