@@ -16,4 +16,4 @@ PublisherId = "xingqihantu"
 DisplayName = "XingQi-MinimaxH3-Director"
 Icon = ""
 # Optional: restrict what gets packed when publishing.
-Includes = ["xq_h3", "web", "docs", "example_workflows", "README.md", "README_ZH.md", "requirements.txt", "LICENSE"]
+includes = ["xq_h3", "web", "docs", "example_workflows", "README.md", "README_ZH.md", "requirements.txt", "LICENSE"]
