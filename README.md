@@ -4,7 +4,11 @@ An original, plan-driven multi-shot studio for **MiniMax H3** in ComfyUI. One no
 (`MiniMaxH3ImageToVideo`, `MiniMaxH3ReferenceToVideo`, `MiniMaxH3AddGuide`, `MiniMaxH3SigmaShift`) into a
 shot-by-shot pipeline with seam continuation, per-shot caching, selective re-runs and a second-pass polish node.
 
-See [`README_ZH.md`](README_ZH.md) for the Chinese overview and [`docs/使用教程.md`](docs/使用教程.md) for the full manual.
+See [`README_ZH.md`](README_ZH.md) for the Chinese overview and [`docs/使用教程.md`](docs/使用教程.md) for the full manual (illustrated, 16 screenshots / diagrams / real outputs).
+
+![XingQi-MinimaxH3-Director node with the in-node studio panel](docs/images/ui-overview.jpg)
+
+![Pipeline overview](docs/images/pipeline.png)
 
 ## Nodes
 
@@ -23,6 +27,16 @@ ComfyUI Manager → *Install from Git URL* → `https://github.com/xingqihantu/X
 `ComfyUI/custom_nodes/`. No extra pip packages are required beyond what ComfyUI already ships.
 
 Requires a ComfyUI build that includes the stock MiniMax H3 nodes (`comfy_extras/nodes_minimax_h3.py`).
+
+## Gallery
+
+| 7 orchestration modes | In-node studio panel (mixed mode) |
+|---|---|
+| ![Modes](docs/images/modes.png) | ![Panel](docs/images/ui-panel-mixed.png) |
+
+| Seam continuation | Real output: subject reference | Real output: video rewrite + text shot |
+|---|---|---|
+| ![Continuation](docs/images/continuation.png) | ![Subject reference](docs/images/demo-r2v.jpg) | ![Mixed](docs/images/demo-mixed.jpg) |
 
 ## License
 

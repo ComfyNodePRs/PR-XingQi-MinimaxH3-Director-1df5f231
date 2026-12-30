@@ -1,7 +1,9 @@
 # XingQi-MinimaxH3-Director
 
 > 星启 · MiniMax H3 织影台 —— 一个节点搞定「多镜头编排 → 生成 → 接续 → 重跑 → 二采」的原创 ComfyUI 插件。
-> 详细教程见 [`docs/使用教程.md`](docs/使用教程.md)。
+> 图文教程见 [`docs/使用教程.md`](docs/使用教程.md)（含 16 张实机截图、原理图与实测成片帧）。
+
+![主节点与织影台面板实机截图](docs/images/ui-overview.jpg)
 
 ## 这个插件是什么
 
@@ -12,6 +14,8 @@
 - 镜头之间可「接续」（把上一镜末段钉进下一镜，或调松弛度放开重绘）；
 - 每个镜头单独落盘缓存，改哪镜只重跑哪镜；
 - 成片可再接 `XingQi-H3-SecondPass 精修二程` 做二采精修 / 放大。
+
+![节点链路总览](docs/images/pipeline.png)
 
 ## 节点一览
 
@@ -52,6 +56,30 @@ git clone https://github.com/xingqihantu/XingQi-MinimaxH3-Director.git
 3. `mode` 选「混合编排」或某个固定模式；在节点下方「织影台」面板里给第 1 镜写上提示词、秒数（默认 5 秒）。
 4. 输出 `frames → Create Video.images`、`sound → Create Video.audio`、`fps → Create Video.fps` → `Save Video`；`report → Preview Any` 看报告。
 5. Queue 一次即可。
+
+## 图文教程预览
+
+完整图文教程在 [`docs/使用教程.md`](docs/使用教程.md)，覆盖：安装、6 个节点、主节点参数全表、7 种模式、plan JSON 结构、帧网格换算、缓存与按镜重跑、接续两种方式、二采三阶段、镜头卡与条件烘焙、提示词六段式、6 套配方、排错表、验证记录。
+
+**7 种编排模式**
+
+![7 种编排模式](docs/images/modes.png)
+
+**织影台面板（混合编排：视频改写 + 纯文成片）**
+
+![混合编排面板](docs/images/ui-panel-mixed.png)
+
+**多镜接续：原理与实测**
+
+![多镜接续](docs/images/continuation.png)
+
+**实测效果（真实 H3 权重、RTX 4080 跑出）**
+
+| 主体参考（参考图生效） | 视频改写 + 纯文混排 |
+|---|---|
+| ![主体参考](docs/images/demo-r2v.jpg) | ![混合编排](docs/images/demo-mixed.jpg) |
+| **首帧引航 + 放大二采（864×480 → 1088×608）** | **镜头卡首尾定框** |
+| ![首帧引航与放大二采](docs/images/demo-i2v-enlarge.jpg) | ![镜头卡](docs/images/demo-cards.jpg) |
 
 ## 许可
 
