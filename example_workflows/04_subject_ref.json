@@ -27,7 +27,7 @@
     }
   },
   "5": {
-    "class_type": "XingQi-MinimaxH3-Director",
+    "class_type": "XingQiHanTu-Director",
     "inputs": {
       "model": [
         "1",
@@ -47,9 +47,6 @@
       ],
       "mode": "subject_ref ｜ 主体参考",
       "plan": "{\"v\": 1, \"mode\": \"subject_ref\", \"shared\": {\"prompt\": \"subject_definitions:\\n<Subject 1> is the young woman in <Picture 1>: long magenta-red hair in a high bun, pink embroidered traditional Chinese dress.\\nsummary:\\n<Subject 1> stands in a sunlit garden, medium shot, looking at the camera.\\nretention_analysis:\\n<Picture 1>: fully_preserved\\ndetailed_description:\\n[Shot 1] 00:00.000-00:04.000: Medium shot, <Subject 1> slowly raises her hand, petals drifting in a blooming garden.\\noverall_soundscape:\\nGentle breeze and birdsong.\\nnon_diegetic_music:\\nN/A\", \"ref_image_size\": \"match\", \"images\": [\"合欢宗女弟子1.png\"]}, \"segments\": [{\"mode\": \"subject_ref\", \"seconds\": 4.0, \"prompt\": \"\", \"link\": false}]}",
-      "width": 640,
-      "height": 384,
-      "fps": 24.0,
       "seed": 2026,
       "steps": 4,
       "cfg": 1.0,
@@ -62,10 +59,14 @@
       "context_frames": "22",
       "seam_slack": 0.0,
       "keep_tail": true,
+      "run_mode": "all ｜ 一次性生成整片（全部镜头）",
       "run_list": "",
       "release_between": true,
       "release_before_decode": true,
-      "cache_name": ""
+      "cache_name": "ex04_r2v",
+      "resolution": "0.3 ｜ 736×416",
+      "aspect": "16:9 ｜ 宽屏",
+      "fps": "24 ｜ 原生 24fps（推荐）"
     }
   },
   "6": {
@@ -92,7 +93,7 @@
         "6",
         0
       ],
-      "filename_prefix": "xq_examples/subject_ref",
+      "filename_prefix": "ex04_r2v",
       "format": "auto",
       "codec": "auto"
     }
@@ -113,7 +114,7 @@
         "5",
         5
       ],
-      "filename_prefix": "xq_examples/subject_ref_storyboard"
+      "filename_prefix": "ex04_r2v_storyboard"
     }
   }
 }

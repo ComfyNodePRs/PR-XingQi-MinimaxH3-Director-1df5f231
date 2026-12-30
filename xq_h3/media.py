@@ -295,3 +295,19 @@ def resample_batch(frames: torch.Tensor, count: int) -> torch.Tensor:
         return frames[:count]
     tail = frames[-1:].expand(count - n, -1, -1, -1)
     return torch.cat([frames, tail], dim=0)
+
+def resample_frames(frames: torch.Tensor, count: int) -> torch.Tensor:
+    """Nearest-neighbour resample a frame batch to exactly ``count`` frames.
+
+    Used for output frame-rate conversion: 24 -> 30 fps repeats frames evenly
+    and keeps the clip duration unchanged.
+    """
+    n = int(frames.shape[0])
+    count = int(count)
+    if count <= 0 or n <= 0:
+        return frames[:0]
+    if count == n:
+        return frames
+    idx = (torch.arange(count, device=frames.device) * n) // count
+    idx = idx.clamp_(0, n - 1).long()
+    return frames.index_select(0, idx).contiguous()

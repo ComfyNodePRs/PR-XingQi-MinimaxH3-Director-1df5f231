@@ -2,12 +2,87 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 /*
- * XingQi-MinimaxH3-Director - on-node shot planning studio.
+ * XingQiHanTu-Director - on-node shot planning studio.
  * The DOM panel edits the JSON stored in the hidden `plan` widget; the Python
  * node does all the real work.  Everything here is plain DOM + delegated events.
  */
 
-const NODE_TYPE = "XingQi-MinimaxH3-Director";
+const NODE_TYPE = "XingQiHanTu-Director";
+const LOGO_URL = new URL("./xingqi_logo.jpg", import.meta.url).href;
+const logoImg = new Image();
+logoImg.src = LOGO_URL;
+logoImg.onload = () => {
+  try { app.graph.setDirtyCanvas(true, true); } catch (e) { /* ignore */ }
+};
+
+// Mirrors xq_h3/resolution.py (same table + same nearest-32 arithmetic).
+const RES_ROWS = [
+  ["0.2", 608, 352], ["0.3", 736, 416], ["0.4", 864, 480], ["0.5", 960, 544],
+  ["0.6", 1056, 608], ["0.7", 1152, 640], ["0.8", 1216, 672], ["0.9", 1280, 736],
+  ["0.98", 1344, 768], ["1.0", 1376, 768], ["1.2", 1504, 832], ["1.5", 1664, 928],
+  ["1.8", 1824, 1024], ["2.0", 1920, 1088],
+];
+const ASPECT_ROWS = [
+  ["1:1", "方形", 1], ["2:3", "竖幅照片", 2 / 3], ["3:2", "照片", 1.5], ["3:4", "竖幅标准", 0.75],
+  ["4:3", "标准", 4 / 3], ["9:16", "竖幅宽屏", 9 / 16], ["16:9", "宽屏", 16 / 9], ["21:9", "超宽屏", 21 / 9],
+];
+const RES_OPTIONS = RES_ROWS.map((r) => `${r[0]} ｜ ${r[1]}×${r[2]}`);
+const ASPECT_OPTIONS = ASPECT_ROWS.map((r) => `${r[0]} ｜ ${r[1]}`);
+
+function headOf(v) {
+  const t = String(v == null ? "" : v).trim();
+  return t.includes("｜") ? t.split("｜")[0].trim() : t.split(/\s+/)[0] || "";
+}
+
+function dimsFor(resVal, aspVal) {
+  const rh = headOf(resVal);
+  let base = RES_ROWS[2];
+  for (const row of RES_ROWS) if (row[0] === rh) { base = row; break; }
+  const ah = headOf(aspVal);
+  let asp = ASPECT_ROWS[6];
+  for (const row of ASPECT_ROWS) if (row[0] === ah) { asp = row; break; }
+  if (asp[0] === "16:9") return [base[1], base[2]];
+  const area = base[1] * base[2];
+  const step = (x) => Math.max(32, Math.round(x / 32) * 32);
+  return [step(Math.sqrt(area * asp[2])), step(Math.sqrt(area / asp[2]))];
+}
+
+function installTitleLogo(node) {
+  node.onDrawTitleText = function (ctx, titleHeight, size, scale, fontStyle, emphasized) {
+    const pad = 5;
+    const icon = Math.max(14, titleHeight - 8);
+    const y = -titleHeight + (titleHeight - icon) / 2;
+    if (logoImg.complete && logoImg.naturalWidth) {
+      ctx.save();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(pad, y, icon, icon, 4);
+      else ctx.rect(pad, y, icon, icon);
+      ctx.clip();
+      ctx.drawImage(logoImg, pad, y, icon, icon);
+      ctx.restore();
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(pad + 0.5, y + 0.5, icon - 1, icon - 1, 4);
+      else ctx.rect(pad + 0.5, y + 0.5, icon - 1, icon - 1);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const title = String((this.getTitle && this.getTitle()) || this.title || "");
+    ctx.font = fontStyle;
+    ctx.textAlign = "left";
+    ctx.fillStyle = emphasized ? "#ffffff" : (this.constructor.title_text_color || "#ffffff");
+    const x = pad + icon + 6;
+    const maxW = size[0] - x - 10;
+    let text = title;
+    if (maxW > 10 && ctx.measureText(text).width > maxW) {
+      while (text.length > 1 && ctx.measureText(text + "…").width > maxW) text = text.slice(0, -1);
+      text += "…";
+    }
+    ctx.fillText(text, x, 20 - titleHeight);
+  };
+}
 const MODES = ["text_only", "first_frame", "first_last", "subject_ref", "video_rewrite", "subject_video_rewrite"];
 const MODE_LABEL = {
   mixed: "混合编排",
@@ -178,6 +253,7 @@ const CSS = `
 .xq-input,.xq-select,.xq-area{background:#101018;border:1px solid #3a3a4a;color:#e6e6f0;border-radius:5px;padding:3px 6px;font:inherit;outline:none}
 .xq-input:focus,.xq-select:focus,.xq-area:focus{border-color:#ffd479}
 .xq-input.num{width:64px}
+.xq-select.compact{padding:1px 4px;font-size:11px;height:22px;max-width:150px;line-height:1.2}
 .xq-area{width:100%;min-height:56px;resize:vertical;box-sizing:border-box;user-select:text}
 .xq-grid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .xq-slot{position:relative;width:52px;height:52px;border-radius:6px;border:1px dashed #44445a;background:#14141c;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;font-size:10px;color:#8a8aa0;text-align:center}
@@ -223,10 +299,32 @@ function setupStudio(node) {
 
   const planWidget = node.widgets.find((w) => w.name === "plan");
   const modeWidget = node.widgets.find((w) => w.name === "mode");
+  const resWidget = node.widgets.find((w) => w.name === "resolution");
+  const aspWidget = node.widgets.find((w) => w.name === "aspect");
+  const fpsWidget = node.widgets.find((w) => w.name === "fps");
+  const runModeWidget = node.widgets.find((w) => w.name === "run_mode");
+  const runListWidget = node.widgets.find((w) => w.name === "run_list");
   if (planWidget) {
     planWidget.computeSize = () => [0, -4];
     planWidget.draw = () => {};
     planWidget.hidden = true;
+  }
+  // 比例 / 分辨率移入面板标题栏（原生控件只做数据载体，不再绘制）
+  for (const w of [resWidget, aspWidget]) {
+    if (!w) continue;
+    w.computeSize = () => [0, -4];
+    w.draw = () => {};
+    w.hidden = true;
+  }
+  function syncSpecChoices() {
+    if (resWidget && !RES_OPTIONS.includes(resWidget.value)) {
+      const h = headOf(resWidget.value);
+      resWidget.value = RES_OPTIONS.find((o) => headOf(o) === h) || RES_OPTIONS[2];
+    }
+    if (aspWidget && !ASPECT_OPTIONS.includes(aspWidget.value)) {
+      const h = headOf(aspWidget.value);
+      aspWidget.value = ASPECT_OPTIONS.find((o) => headOf(o) === h) || ASPECT_OPTIONS[6];
+    }
   }
 
   const planCode = () => codeOf(modeWidget ? modeWidget.value : "mixed");
@@ -254,6 +352,7 @@ function setupStudio(node) {
     }
     state.plan = normalizeForUi(raw);
     state.sel = Math.min(state.sel, state.plan.segments.length - 1);
+    syncSpecChoices();
     state.ready = true;
     render();
   }
@@ -369,6 +468,41 @@ function setupStudio(node) {
     </details>`;
   }
 
+  function specText() {
+    const [w, h] = dimsFor(resWidget ? resWidget.value : "", aspWidget ? aspWidget.value : "");
+    const ah = headOf(aspWidget ? aspWidget.value : "");
+    let aspName = "";
+    for (const row of ASPECT_ROWS) if (row[0] === ah) { aspName = row[0] + " " + row[1]; break; }
+    const fh = headOf(fpsWidget ? fpsWidget.value : "24") || "24";
+    const fpsNote = fh === "24" ? "原生" : "重采样";
+    const sum = state.plan.segments.reduce((a, sg) => a + (Number(sg.seconds) || 0), 0);
+    return `成片规格：${w}×${h} · ${aspName || "16:9 宽屏"} · ${fh}fps（${fpsNote}）· 总时长 ${sum.toFixed(1)}s（各镜时长相加）`;
+  }
+
+  function runHint() {
+    const rm = codeOf(runModeWidget ? runModeWidget.value : "all");
+    const rl = String(runListWidget ? runListWidget.value : "").trim();
+    if (rm === "segment") {
+      return rl
+        ? `生成方式：分段生成 · 本次生成第 ${rl} 镜（已生成的自动用缓存；全部镜头就绪后自动拼接成完整长视频）`
+        : "生成方式：分段生成 · run_list 留空 = 不生成新镜头，只把已缓存的镜头拼接导出";
+    }
+    return rl
+      ? `生成方式：一次性整片 · 只重跑第 ${rl} 镜，其余镜头用缓存`
+      : "生成方式：一次性生成整片（全部镜头）· 显存不够时把 run_mode 改为「分段生成」即可一段一段做";
+  }
+
+  function headerSpecHtml() {
+    const rv = resWidget ? resWidget.value : "";
+    const av = aspWidget ? aspWidget.value : "";
+    return `
+      <span class="xq-label">比例</span>
+      <select class="xq-select compact" data-bind="node.aspect" title="视频比例（成片严格按这个比例输出）">${ASPECT_OPTIONS.map((o) => `<option value="${esc(o)}" ${av === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
+      <span class="xq-label">分辨率</span>
+      <select class="xq-select compact" data-bind="node.resolution" title="视频分辨率（成片严格按这个尺寸输出）">${RES_OPTIONS.map((o) => `<option value="${esc(o)}" ${rv === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>
+    `;
+  }
+
   function cardsHtml() {
     return state.plan.segments.map((seg, i) => {
       const mode = effMode(seg);
@@ -395,6 +529,8 @@ function setupStudio(node) {
     root.innerHTML = `
       <div class="xq-row">
         <span class="xq-title">织影台 · 镜头编排</span>
+        ${headerSpecHtml()}
+        <span class="xq-sep"></span>
         <button class="xq-btn primary" data-act="add-seg">＋新镜头</button>
         <button class="xq-btn" data-act="dup-seg">复制</button>
         <button class="xq-btn" data-act="move-up">←</button>
@@ -409,7 +545,9 @@ function setupStudio(node) {
         ${inspectorHtml()}
         ${sharedHtml()}
       </div>
-      <div class="xq-row"><span class="xq-hint">帧数按 17k+5 自动对齐（5s≈124 帧@24fps）；单镜上限 15s。画布/步数/接续等参数在节点上方控件里设置。</span></div>
+      <div class="xq-row"><span class="xq-hint">${esc(specText())}</span></div>
+      <div class="xq-row"><span class="xq-hint">${esc(runHint())}</span></div>
+      <div class="xq-row"><span class="xq-hint">比例 / 分辨率在上方直接选；帧率在节点控件设置。总时长 = 各镜时长相加（单镜 0.2–15s，按 17k+5 帧网格对齐）。无论输入图片/视频是什么比例和分辨率，成片都严格按上面的画布尺寸输出。</span></div>
     `;
   }
 
@@ -462,6 +600,18 @@ function setupStudio(node) {
     const t = e.target;
     if (!t || !t.dataset || !t.dataset.bind) return;
     const path = t.dataset.bind;
+    if (path === "node.aspect") {
+      if (aspWidget) aspWidget.value = t.value;
+      syncWidget();
+      render();
+      return;
+    }
+    if (path === "node.resolution") {
+      if (resWidget) resWidget.value = t.value;
+      syncWidget();
+      render();
+      return;
+    }
     const seg = cur();
     if (path === "seg.mode") {
       seg.mode = t.value;
@@ -630,6 +780,15 @@ function setupStudio(node) {
       return r;
     };
   }
+  for (const w of [resWidget, aspWidget, fpsWidget, runModeWidget, runListWidget]) {
+    if (!w) continue;
+    const orig = w.callback;
+    w.callback = function () {
+      const r = orig ? orig.apply(this, arguments) : undefined;
+      try { render(); } catch (e) { /* ignore */ }
+      return r;
+    };
+  }
 
   const origConfigure = node.onConfigure;
   node.onConfigure = function () {
@@ -650,6 +809,7 @@ app.registerExtension({
       const r = origCreated ? origCreated.apply(this, arguments) : undefined;
       try {
         setupStudio(this);
+        installTitleLogo(this);
         if (this.size && this.size[0] < 780) this.size[0] = 780;
       } catch (e) {
         console.error("[XingQi] studio setup failed", e);

@@ -1,4 +1,4 @@
-"""XingQi-MinimaxH3-Director runtime package.
+"""XingQiHanTu-Director runtime package.
 
 All modules here are original code written for this plug-in.  They talk to the
 stock ComfyUI MiniMax H3 nodes only through their public class methods

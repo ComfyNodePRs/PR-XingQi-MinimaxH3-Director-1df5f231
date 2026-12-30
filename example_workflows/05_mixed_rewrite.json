@@ -27,7 +27,7 @@
     }
   },
   "5": {
-    "class_type": "XingQi-MinimaxH3-Director",
+    "class_type": "XingQiHanTu-Director",
     "inputs": {
       "model": [
         "1",
@@ -47,9 +47,6 @@
       ],
       "mode": "mixed ｜ 混合编排（逐镜自选模式）",
       "plan": "{\"v\": 1, \"mode\": \"mixed\", \"shared\": {\"prompt\": \"\", \"ref_image_size\": \"match\", \"images\": []}, \"segments\": [{\"mode\": \"video_rewrite\", \"seconds\": 4.0, \"prompt\": \"video_rewrite:\\nTransform <Video 1> into a warm hand-painted anime look: a cozy wooden room with a window, soft afternoon light, gentle slow push-in.\\ndetailed_description:\\n[Shot 1] 00:00.000-00:04.000: The same room and layout as <Video 1>, rendered as a warm anime painting.\\noverall_soundscape:\\nQuiet room tone.\", \"source\": {\"file\": \"xingqi_h3/src_test.mp4\", \"start\": 0.3, \"end\": 4.3, \"audio\": \"source\"}, \"link\": false}, {\"mode\": \"text_only\", \"seconds\": 4.0, \"prompt\": \"A red paper lantern sways on a wooden porch in soft morning light, realistic cinematic footage.\", \"link\": false}]}",
-      "width": 640,
-      "height": 384,
-      "fps": 24.0,
       "seed": 909,
       "steps": 4,
       "cfg": 1.0,
@@ -62,10 +59,14 @@
       "context_frames": "22",
       "seam_slack": 0.0,
       "keep_tail": true,
+      "run_mode": "all ｜ 一次性生成整片（全部镜头）",
       "run_list": "",
       "release_between": true,
       "release_before_decode": true,
-      "cache_name": ""
+      "cache_name": "ex05_mixed",
+      "resolution": "0.3 ｜ 736×416",
+      "aspect": "16:9 ｜ 宽屏",
+      "fps": "24 ｜ 原生 24fps（推荐）"
     }
   },
   "6": {
@@ -92,7 +93,7 @@
         "6",
         0
       ],
-      "filename_prefix": "xq_examples/mixed_rewrite",
+      "filename_prefix": "ex05_mixed",
       "format": "auto",
       "codec": "auto"
     }
@@ -113,7 +114,7 @@
         "5",
         5
       ],
-      "filename_prefix": "xq_examples/mixed_rewrite_storyboard"
+      "filename_prefix": "ex05_mixed_storyboard"
     }
   }
 }

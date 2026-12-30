@@ -1,4 +1,4 @@
-"""XingQi-MinimaxH3-Director - an original, plan-driven studio for MiniMax H3.
+"""XingQiHanTu-Director - an original, plan-driven studio for MiniMax H3.
 
 The pack drives the stock ComfyUI MiniMax H3 nodes; it does not bundle or
 re-implement model weights.  See README_ZH.md / docs/使用教程.md for usage.
@@ -17,6 +17,6 @@ try:
 
     register_routes()
 except Exception as exc:  # pragma: no cover
-    _log.warning("XingQi-MinimaxH3-Director: upload route not registered: %s", exc)
+    _log.warning("XingQiHanTu-Director: upload route not registered: %s", exc)
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

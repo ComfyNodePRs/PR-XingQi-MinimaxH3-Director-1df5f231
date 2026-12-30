@@ -27,7 +27,7 @@
     }
   },
   "5": {
-    "class_type": "XingQi-MinimaxH3-Director",
+    "class_type": "XingQiHanTu-Director",
     "inputs": {
       "model": [
         "1",
@@ -47,9 +47,6 @@
       ],
       "mode": "text_only ｜ 纯文成片",
       "plan": "{\"v\":1,\"mode\":\"text_only\",\"shared\":{\"prompt\":\"\"},\"segments\":[{\"mode\":\"text_only\",\"seconds\":5.0,\"prompt\":\"A red paper lantern sways gently in the wind on a quiet wooden porch, soft morning light, realistic cinematic footage.\",\"link\":false}]}",
-      "width": 864,
-      "height": 480,
-      "fps": 24.0,
       "seed": 12345,
       "steps": 8,
       "cfg": 1.0,
@@ -62,10 +59,14 @@
       "context_frames": "22",
       "seam_slack": 0.0,
       "keep_tail": true,
+      "run_mode": "all ｜ 一次性生成整片（全部镜头）",
       "run_list": "",
-      "release_between": false,
+      "release_between": true,
       "release_before_decode": false,
-      "cache_name": ""
+      "cache_name": "ex01_t2v",
+      "resolution": "0.4 ｜ 864×480",
+      "aspect": "16:9 ｜ 宽屏",
+      "fps": "24 ｜ 原生 24fps（推荐）"
     }
   },
   "6": {
@@ -92,7 +93,7 @@
         "6",
         0
       ],
-      "filename_prefix": "xq_examples/t2v",
+      "filename_prefix": "ex01_t2v",
       "format": "auto",
       "codec": "auto"
     }
@@ -113,7 +114,7 @@
         "5",
         5
       ],
-      "filename_prefix": "xq_examples/t2v_storyboard"
+      "filename_prefix": "ex01_t2v_storyboard"
     }
   }
 }

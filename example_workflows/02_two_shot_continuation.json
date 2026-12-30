@@ -27,7 +27,7 @@
     }
   },
   "5": {
-    "class_type": "XingQi-MinimaxH3-Director",
+    "class_type": "XingQiHanTu-Director",
     "inputs": {
       "model": [
         "1",
@@ -47,9 +47,6 @@
       ],
       "mode": "text_only ｜ 纯文成片",
       "plan": "{\"v\":1,\"mode\":\"text_only\",\"shared\":{\"prompt\":\"\"},\"segments\":[{\"mode\":\"text_only\",\"seconds\":4.0,\"prompt\":\"A silver sports car drives along a coastal highway at sunset, cinematic wide shot, realistic.\",\"link\":false},{\"mode\":\"text_only\",\"seconds\":4.0,\"prompt\":\"The same silver sports car continues along the same coastal highway, camera follows from behind, golden sunset light.\",\"link\":true}]}",
-      "width": 864,
-      "height": 480,
-      "fps": 24.0,
       "seed": 777,
       "steps": 8,
       "cfg": 1.0,
@@ -62,10 +59,14 @@
       "context_frames": "22",
       "seam_slack": 0.0,
       "keep_tail": true,
+      "run_mode": "all ｜ 一次性生成整片（全部镜头）",
       "run_list": "",
       "release_between": true,
       "release_before_decode": false,
-      "cache_name": ""
+      "cache_name": "ex02_cont",
+      "resolution": "0.4 ｜ 864×480",
+      "aspect": "16:9 ｜ 宽屏",
+      "fps": "24 ｜ 原生 24fps（推荐）"
     }
   },
   "6": {
@@ -92,7 +93,7 @@
         "6",
         0
       ],
-      "filename_prefix": "xq_examples/cont",
+      "filename_prefix": "ex02_cont",
       "format": "auto",
       "codec": "auto"
     }
@@ -113,7 +114,7 @@
         "5",
         5
       ],
-      "filename_prefix": "xq_examples/cont_storyboard"
+      "filename_prefix": "ex02_cont_storyboard"
     }
   }
 }

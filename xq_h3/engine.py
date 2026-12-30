@@ -1,4 +1,4 @@
-"""Execution engine behind the XingQi-MinimaxH3-Director studio node.
+"""Execution engine behind the XingQiHanTu-Director studio node.
 
 The engine turns a validated plan into finished frames + audio by driving the
 stock ComfyUI MiniMax H3 nodes (conditioning, sigma shift, sampling, AV decode)
@@ -24,6 +24,7 @@ import comfy.sample
 import nodes as comfy_nodes
 
 from . import grid, media
+from . import resolution as res_mod
 from .cache import SegmentCache
 from .schema import (
     MODE_FIRST,
@@ -119,7 +120,9 @@ def _tsig(t) -> list | None:
 class WeaveOptions:
     width: int = 864
     height: int = 480
-    fps: float = 24.0
+    fps: float = 24.0            # output frame rate (24 = H3 native)
+    resolution: str = res_mod.DEFAULT_RESOLUTION
+    aspect: str = res_mod.DEFAULT_ASPECT
     seed: int = 0
     steps: int = 25
     cfg: float = 1.0
@@ -132,6 +135,7 @@ class WeaveOptions:
     context: int = 22
     slack: float = 0.0
     keep_tail: bool = True
+    run_mode: str = "all"           # "all" = whole film in one run | "segment" = step-by-step
     run_list: str = ""
     release_between: bool = True
     release_before_decode: bool = False
@@ -162,6 +166,7 @@ class WeaveEngine:
         self.w = grid.snap_dim(opts.width)
         self.h = grid.snap_dim(opts.height)
         self.fps = float(opts.fps) if opts.fps and float(opts.fps) > 0 else 24.0
+        self.native_fps = float(grid.DEFAULT_FPS)
         self._progress = progress
         self._shifted_models: dict[tuple[float, float], object] = {}
         self._cache = SegmentCache(opts.cache_name, opts.node_id) if opts.cache_on else None
@@ -196,15 +201,17 @@ class WeaveEngine:
         return self._shifted_models[key]
 
     # ------------------------------------------------------------ plan -> spec
-    def _spec_for(self, seg: dict, shared: dict, ctx: int) -> dict:
+    def _spec_for(self, seg: dict, shared: dict, ctx: int, seconds: float | None = None) -> dict:
         o = self.opts
         mode = seg["mode"]
-        desired = grid.frames_for_seconds(seg["seconds"], self.fps)
+        secs = float(seconds) if seconds is not None else float(seg["seconds"])
+        desired = grid.frames_for_seconds(secs, self.native_fps)
         spec = {
             "index": seg["index"],
             "seg": seg,
             "shared": shared,
             "mode": mode,
+            "seconds": secs,
             "desired": desired,
             "ctx": 0,
             "anchor": 0,
@@ -274,7 +281,7 @@ class WeaveEngine:
             "mode": spec["mode"],
             "w": self.w,
             "h": self.h,
-            "fps": round(self.fps, 4),
+            "fps": round(self.native_fps, 4),
             "seed": int(spec["seed"]),
             "steps": int(o.steps),
             "cfg": round(float(o.cfg), 4),
@@ -328,7 +335,7 @@ class WeaveEngine:
             for nm in list(shared["images"]) + list(seg["refs"]["images"]):
                 images.append(media.load_image(nm, edge=o.ref_edge))
             for nm in list(shared["videos"]) + list(seg["refs"]["videos"]):
-                videos.append(media.load_ref_video(nm, fps=self.fps, edge=o.ref_edge))
+                videos.append(media.load_ref_video(nm, fps=self.native_fps, edge=o.ref_edge))
             for nm in list(shared["video_audios"]) + list(seg["refs"]["video_audios"]):
                 vaud.append(media.load_ref_audio(nm) if nm else None)
             for nm in list(shared["audios"]) + list(seg["refs"]["audios"]):
@@ -338,13 +345,13 @@ class WeaveEngine:
             src = seg["source"]
             if not src["file"]:
                 raise WeaveError(f"第 {idx} 镜：改写模式需要源视频文件")
-            end = src["end"] if src["end"] > src["start"] + 0.1 else src["start"] + float(seg["seconds"])
+            end = src["end"] if src["end"] > src["start"] + 0.1 else src["start"] + float(spec["seconds"])
             span = end - src["start"]
             if span > 15.5:
                 raise WeaveError(f"第 {idx} 镜：源视频窗口 {span:.1f}s 超过 15s 上限，请缩短 source.end-start")
             frames = spec.get("_src_frames")
             if frames is None:
-                frames = media.load_video_frames(src["file"], fps=self.fps, start=src["start"], end=end, edge=o.ref_edge)
+                frames = media.load_video_frames(src["file"], fps=self.native_fps, start=src["start"], end=end, edge=o.ref_edge)
                 spec["_src_frames"] = frames
             videos = [frames] + videos
             vaud = [""] + vaud
@@ -381,14 +388,16 @@ class WeaveEngine:
         seg = spec["seg"]
         mode = spec["mode"]
         assets = seg.get("assets") or {}
-        W, H, fps = self.w, self.h, self.fps
+        W, H, fps = self.w, self.h, self.native_fps
         idx = spec["index"]
         prompt = spec["prompt"]
         if not prompt.strip():
             raise WeaveError(f"第 {idx} 镜提示词为空：请在计划里为该镜填写 prompt（或填写公共提示词）")
         sample_frames = int(spec["sample"])
 
-        if mode in STILL_MODES:
+        # 纯文成片（t2va）与首帧/首尾定框共用官方 MiniMaxH3ImageToVideo（fl2va），
+        # 只有主体参考/改写类才走 MiniMaxH3ReferenceToVideo（ref2va）。
+        if mode in STILL_MODES or mode == MODE_TEXT:
             first = self._still(seg, assets, "first")
             last = self._still(seg, assets, "last")
             if first is not None and first.shape[0] > 1:
@@ -493,12 +502,12 @@ class WeaveEngine:
     def _tail_audio(self, prev_audio: dict, frames: int) -> dict:
         wav = prev_audio["waveform"]
         sr = int(prev_audio["sample_rate"])
-        n = int(round(frames / self.fps * sr))
+        n = int(round(frames / self.native_fps * sr))
         cut = wav[..., max(0, wav.shape[-1] - n):]
         return {"waveform": cut.contiguous(), "sample_rate": sr}
 
     def _trim(self, spec: dict, images: torch.Tensor, wav: torch.Tensor, sr: int):
-        fps = self.fps
+        fps = self.native_fps
         if spec["linked"] and spec["ctx"] > 0:
             cut = int(spec["ctx"])
             images = images[cut:]
@@ -518,8 +527,8 @@ class WeaveEngine:
         try:
             frames = spec.get("_src_frames")
             if frames is None:
-                end = src["end"] if src["end"] > src["start"] + 0.1 else src["start"] + float(seg["seconds"])
-                frames = media.load_video_frames(src["file"], fps=self.fps, start=src["start"], end=end, edge=self.opts.ref_edge)
+                end = src["end"] if src["end"] > src["start"] + 0.1 else src["start"] + float(spec["seconds"])
+                frames = media.load_video_frames(src["file"], fps=self.native_fps, start=src["start"], end=end, edge=self.opts.ref_edge)
                 spec["_src_frames"] = frames
             frames = media.stretch_frames(frames, self.w, self.h)
             return media.resample_batch(frames, int(images.shape[0]))
@@ -538,15 +547,31 @@ class WeaveEngine:
         return torch.cat(thumbs, dim=2)
 
     # --------------------------------------------------------------------- run
+    def _prev_missing_message(self, spec: dict) -> str:
+        i = spec["index"]
+        prev = i - 1
+        if self.opts.run_mode == "segment":
+            return (
+                f"第 {i} 镜要接续第 {prev} 镜，但第 {prev} 镜还没有生成。"
+                f"请先在「run_list」里填 {prev} 生成第 {prev} 镜（或把 {prev},{i} 一起填上），"
+                f"也可以关闭第 {i} 镜的「接续上一镜」。"
+            )
+        return (
+            f"第 {i} 镜要接续第 {prev} 镜，但第 {prev} 镜既没运行也没有可用缓存。"
+            "请把上一镜一起选入运行列表，或先完整运行一次。"
+        )
+
     def run(self, plan: dict) -> WeaveResult:
         t0 = time.time()
         o = self.opts
         fps = self.fps
+        native = self.native_fps
         shared = plan["shared"]
         segs = plan["segments"]
         warns = list(plan.get("warnings") or [])
         ctx = grid.nearest_clip_length(o.context)
         run_set = parse_run_list(o.run_list)
+        segment_mode = (o.run_mode == "segment")
 
         specs: list[dict] = []
         prev_key = ""
@@ -557,21 +582,39 @@ class WeaveEngine:
             prev_key = spec["key"]
             specs.append(spec)
 
-        active = [s for s in specs if (not run_set) or (s["index"] in run_set)]
+        def _selected(index: int) -> bool:
+            if segment_mode:
+                return index in run_set
+            return (not run_set) or (index in run_set)
+
+        active = [s for s in specs if _selected(s["index"])]
         self._total = max(1, sum(max(1, int(o.steps)) for s in active))
         self._done = 0
 
         lines: list[str] = []
-        lines.append("XingQi-MinimaxH3-Director 运行报告")
+        lines.append("XingQiHanTu-Director 运行报告")
+        res_label = o.resolution or res_mod.DEFAULT_RESOLUTION
+        asp_label = o.aspect or res_mod.DEFAULT_ASPECT
+        fps_note = "" if abs(fps - native) < 1e-6 else "（由 24fps 原生帧重采样）"
         lines.append(
-            f"画布 {self.w}×{self.h} · {fps:g} fps · {int(o.steps)} 步 · {o.sampler}/{o.scheduler} · "
+            f"画布 {self.w}×{self.h}（分辨率 {res_label} · 比例 {asp_label}）· 输出 {fps:g} fps{fps_note} · "
+            f"{int(o.steps)} 步 · {o.sampler}/{o.scheduler} · "
             f"cfg {o.cfg:g} · shift 视频 {o.shift_video:g}/音频 {o.shift_audio:g}"
+        )
+        total_secs = sum(float(s["seconds"]) for s in specs)
+        lines.append(
+            "总时长 = 各镜设定时长相加：%s = %g s（每镜按 17k+5 帧网格对齐，成片通常略长）"
+            % (" + ".join("%g" % float(s["seconds"]) for s in specs), total_secs)
         )
         lines.append(
             f"基础种子 {o.seed} · 接续方式 {('锚定续拍' if o.continuity == 'anchor' else '松锚重织')} · "
             f"上下文 {ctx} 帧 · 接缝松弛 {o.slack:g} · 保尾 {('开' if o.keep_tail else '关')}"
         )
-        lines.append(f"运行列表 {('全部' if not run_set else ','.join(map(str, run_set)))} · 缓存目录 {self._cache.dir if self._cache else '关闭'}")
+        if segment_mode:
+            run_label = "分段生成 · 本次生成第 %s 镜" % ",".join(map(str, run_set)) if run_set else "分段生成 · 不生成新镜头，只拼接已缓存镜头"
+        else:
+            run_label = "一次性生成整片（全部镜头）" if not run_set else "按镜重跑 · 第 %s 镜（其余用缓存）" % ",".join(map(str, run_set))
+        lines.append(f"生成方式 {run_label} · 缓存目录 {self._cache.dir if self._cache else '关闭'}")
         for w in warns:
             lines.append(f"  ⚠ {w}")
         lines.append("—— 镜头明细 ——")
@@ -580,32 +623,36 @@ class WeaveEngine:
         prev_tail = None
         for spec in specs:
             i = spec["index"]
-            seg = spec["seg"]
-            selected = (not run_set) or (i in run_set)
+            selected = _selected(i)
             t_seg = time.time()
+            images = wav = None
+            sr = 0
+            status = ""
             if selected:
-                if spec["linked"] and prev_tail is None:
-                    raise WeaveError(
-                        f"第 {i} 镜要接续第 {i - 1} 镜，但第 {i - 1} 镜既没运行也没有可用缓存。"
-                        "请把上一镜一起选入运行列表，或先完整运行一次。"
-                    )
-                images, wav, sr = self._generate(spec, prev_tail)
-                if self._cache is not None:
-                    try:
-                        self._cache.save(spec["key"], images, wav, sr, meta={"index": i, "mode": spec["mode"]})
-                    except Exception as exc:
-                        LOG.warning("cache save failed: %s", exc)
-                status = "新生成"
+                hit = self._cache.load(spec["key"]) if (segment_mode and self._cache is not None) else None
+                if hit is not None:
+                    images, wav, sr = hit["images"], hit["wav"], hit["sr"]
+                    status = "用缓存（已生成过，不重复占用显存）"
+                else:
+                    if spec["linked"] and prev_tail is None:
+                        raise WeaveError(self._prev_missing_message(spec))
+                    images, wav, sr = self._generate(spec, prev_tail)
+                    if self._cache is not None:
+                        try:
+                            self._cache.save(spec["key"], images, wav, sr, meta={"index": i, "mode": spec["mode"]})
+                        except Exception as exc:
+                            LOG.warning("cache save failed: %s", exc)
+                    status = "新生成"
             else:
                 hit = self._cache.load(spec["key"]) if self._cache is not None else None
                 if hit is not None:
                     images, wav, sr = hit["images"], hit["wav"], hit["sr"]
                     status = "用缓存"
                 else:
-                    status = "跳过（未选中且无缓存）"
+                    status = "未生成（不在本次列表且无缓存）"
 
-            if status.startswith("跳过"):
-                lines.append(f"  · 第 {i} 镜 [{MODE_TITLES[spec['mode']]}] {status}")
+            if images is None:
+                lines.append(f"  · 第 {i} 镜 [{MODE_TITLES[spec['mode']]}] 设定 {spec['seconds']:.2f}s · {status}")
                 results.append(None)
                 prev_tail = None
                 continue
@@ -613,19 +660,27 @@ class WeaveEngine:
             src = self._source_for(spec, images)
             results.append({"images": images, "wav": wav, "sr": sr, "source": src})
             prev_tail = {"frames": images, "audio": media.audio_payload(wav, sr)}
-            dur = images.shape[0] / fps
+            dur = images.shape[0] / native
             extra = int(images.shape[0] - spec["desired"])
             tail_note = f"（含接续余量 +{extra} 帧）" if extra > 0 else ""
             link_note = ""
             if spec["linked"]:
                 link_note = f" · 接续：上下文 {spec['ctx']} 帧 / 实际锚定 {spec['anchor']} 帧"
             lines.append(
-                f"  · 第 {i} 镜 [{MODE_TITLES[spec['mode']]}] {spec['desired']}→{images.shape[0]} 帧 {dur:.2f}s{tail_note}"
+                f"  · 第 {i} 镜 [{MODE_TITLES[spec['mode']]}] 设定 {spec['seconds']:.2f}s · {spec['desired']}→{images.shape[0]} 帧 {dur:.2f}s{tail_note}"
                 f"{link_note} · seed {spec['seed']} · {status} · {time.time() - t_seg:.1f}s"
             )
 
         alive = [r for r in results if r is not None]
         if not alive:
+            if segment_mode:
+                if run_set:
+                    raise WeaveError(
+                        "分段生成：第 %s 镜没有生成成功，也没有可用缓存，没有可输出的内容。" % ",".join(map(str, run_set))
+                    )
+                raise WeaveError(
+                    "分段生成模式下还没有任何已生成的分段缓存：请先在「run_list」里填 1 后运行，生成第 1 镜。"
+                )
             raise WeaveError("没有任何镜头被运行或命中缓存，没有可输出的内容。")
 
         sr = int(alive[0]["sr"])
@@ -633,17 +688,33 @@ class WeaveEngine:
         parts_wav = []
         for r in alive:
             parts_img.append(r["images"])
-            need = int(round(r["images"].shape[0] / fps * sr))
+            need = int(round(r["images"].shape[0] / native * sr))
             parts_wav.append(media.fit_audio_length(r["wav"], need))
         images_cat = torch.cat(parts_img, dim=0).contiguous()
         wav_cat = torch.cat(parts_wav, dim=-1).contiguous()
         sources_cat = torch.cat([r["source"] for r in alive], dim=0).contiguous()
         boards = self._storyboard([r["images"][:1] for r in alive])
+        native_frames = int(images_cat.shape[0])
+        resampled = abs(fps - native) > 1e-6
+        if resampled:
+            out_n = max(1, int(round(native_frames * fps / native)))
+            images_cat = media.resample_frames(images_cat, out_n)
+            sources_cat = media.resample_frames(sources_cat, out_n)
         total_frames = int(images_cat.shape[0])
 
+        missing = [s["index"] for s, r in zip(specs, results) if r is None]
         lines.append("—— 汇总 ——")
+        if missing:
+            lines.append(
+                "分段进度：已就绪 %d/%d 镜（还缺第 %s 镜）· 当前输出是已生成部分的自动拼接；补齐缺失镜头后再运行，会自动拼接成完整长视频"
+                % (len(alive), len(specs), "、".join(map(str, missing)))
+            )
+        else:
+            lines.append("全部 %d 镜已就绪 · 已自动按镜头顺序拼接为完整长视频" % len(specs))
+        dur_s = total_frames / fps
+        resample_note = f"（{native_frames} 帧@24fps 原生帧重采样）" if resampled else ""
         lines.append(
-            f"成片 {total_frames} 帧 · {total_frames / fps:.2f}s @ {fps:g} fps · 音频 {wav_cat.shape[-1] / sr:.2f}s / {sr} Hz"
+            f"成片 {total_frames} 帧 · {dur_s:.2f}s @ {fps:g} fps{resample_note} · 音频 {wav_cat.shape[-1] / sr:.2f}s / {sr} Hz"
         )
         lines.append(f"总耗时 {time.time() - t0:.1f}s")
         report = "\n".join(lines)

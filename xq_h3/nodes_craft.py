@@ -1,4 +1,4 @@
-"""Supporting nodes for XingQi-MinimaxH3-Director.
+"""Supporting nodes for XingQiHanTu-Director.
 
 * XingQiSecondPass   - polish / enlarge pass on finished frames (own sampling stage)
 * XingQiConditionBake - bake H3 conditioning (text / stills / references) for custom graphs
@@ -90,29 +90,44 @@ class XingQiSecondPass:
             "optional": {
                 "upscale_model": ("LATENT_UPSCALE_MODEL", {"tooltip": "H3 潜空间放大模型（Latent Upscale Model Loader），method 选 h3_latent_model 时必接。"}),
                 "sigmas": ("SIGMAS", {"tooltip": "自定义噪声表，接了则替代 steps/scheduler/strength。"}),
+                "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 120.0, "step": 1.0, "tooltip": "输入帧的帧率。导演台 fps 输出接过来即可；24=原生。25/30/60 帧率的成片会先还原为 24fps 原生帧网格再二采，处理完再还原为输入帧数。"}),
             },
         }
 
     def refine(self, model, video_vae, clip, frames, stage, method, scale, out_width, out_height, strength,
                prompt, steps, cfg, sampler, scheduler, seed, shift_video, shift_audio,
-               upscale_model=None, sigmas=None):
+               upscale_model=None, sigmas=None, fps=24.0):
         stage_code = _code(stage)
         method_code = _code(method)
         try:
             h3 = _official()
             imgs = frames[..., :3].detach().float().clamp(0.0, 1.0)
-            n, h0, w0 = int(imgs.shape[0]), int(imgs.shape[1]), int(imgs.shape[2])
-            if n < 5:
-                raise WeaveError(f"帧数 {n} 太少，H3 至少需要 5 帧")
+            n_in, h0, w0 = int(imgs.shape[0]), int(imgs.shape[1]), int(imgs.shape[2])
+            if n_in < 5:
+                raise WeaveError(f"帧数 {n_in} 太少，H3 至少需要 5 帧")
+            try:
+                in_fps = float(fps)
+            except (TypeError, ValueError):
+                in_fps = 24.0
+            if in_fps <= 0:
+                in_fps = 24.0
+            if abs(in_fps - 24.0) > 1e-6:
+                n = grid.snap_frames(int(round(n_in / in_fps * 24.0)))
+                work = media.resample_frames(imgs, n)
+            else:
+                n = n_in
+                work = imgs
             if stage_code == "polish":
                 w, h = w0, h0
             elif out_width and out_height:
                 w, h = grid.snap_dim(out_width), grid.snap_dim(out_height)
             else:
                 w, h = grid.snap_dim(w0 * float(scale)), grid.snap_dim(h0 * float(scale))
-            notes = [f"输入 {n} 帧 {w0}×{h0} → 目标 {w}×{h}"]
+            notes = [f"输入 {n_in} 帧 {w0}×{h0} → 目标 {w}×{h}"]
+            if n != n_in:
+                notes.append(f"输入 {in_fps:g}fps → 按 24fps 原生网格取 {n} 帧处理，输出还原为 {n_in} 帧")
 
-            z = video_vae.encode(imgs)
+            z = video_vae.encode(work)
             if isinstance(z, dict):
                 z = z["samples"]
             z = z.detach().float()
@@ -141,6 +156,8 @@ class XingQiSecondPass:
             if stage_code == "latent_only":
                 av_out = _enlarge(av)
                 out = comfy_nodes.VAEDecode().decode(video_vae, av_out)[0].detach().float().cpu().clamp(0.0, 1.0)
+                if out.shape[0] != n_in:
+                    out = media.resample_frames(out, n_in)
                 return (out, imgs, "；".join(notes + ["仅放大，未采样"]))
             if stage_code == "enlarge":
                 av = _enlarge(av)
@@ -159,8 +176,8 @@ class XingQiSecondPass:
                 latent_image=av["samples"], denoise=float(strength), disable_pbar=True, seed=seed_i, sigmas=sig_t,
             )
             out = comfy_nodes.VAEDecode().decode(video_vae, {"samples": samples})[0].detach().float().cpu().clamp(0.0, 1.0)
-            if out.shape[0] != n:
-                out = media.resample_batch(out, n)
+            if out.shape[0] != n_in:
+                out = media.resample_frames(out, n_in)
             notes.append(f"二采强度 {float(strength):g}，{int(steps)} 步 {sampler}/{scheduler}，seed {seed_i}")
             release_vram()
             return (out, imgs, "；".join(notes))

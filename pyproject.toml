@@ -1,7 +1,7 @@
 [project]
-name = "xingqi-minimaxh3-director"
-version = "1.0.0"
-description = "XingQi-MinimaxH3-Director: a plan-driven multi-shot studio for MiniMax H3 in ComfyUI (shot timeline, seam continuation, per-shot cache, second-pass polish, shot cards)."
+name = "xingqihantu-director"
+version = "1.2.0"
+description = "XingQiHanTu-Director: a plan-driven multi-shot studio for MiniMax H3 in ComfyUI (shot timeline, resolution/aspect/fps presets, one-shot or segment-by-segment generation with automatic stitching, seam continuation, per-shot cache, second-pass polish, shot cards)."
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = []
@@ -13,7 +13,7 @@ Homepage = "https://github.com/xingqihantu/XingQi-MinimaxH3-Director"
 [tool.comfy]
 # Replace with the PublisherId shown on your Comfy Registry account before `comfy node publish`.
 PublisherId = "xingqihantu"
-DisplayName = "XingQi-MinimaxH3-Director"
-Icon = ""
+DisplayName = "XingQiHanTu-Director"
+Icon = "https://raw.githubusercontent.com/xingqihantu/XingQi-MinimaxH3-Director/main/docs/images/logo.jpg"
 # Optional: restrict what gets packed when publishing.
 includes = ["xq_h3", "web", "docs", "example_workflows", "README.md", "README_ZH.md", "requirements.txt", "LICENSE"]

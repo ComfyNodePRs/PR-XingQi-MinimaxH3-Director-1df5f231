@@ -69,8 +69,8 @@
         0
       ],
       "prompt": "A quiet wooden porch with a red paper lantern, soft light.",
-      "width": 640,
-      "height": 384,
+      "width": 736,
+      "height": 416,
       "frames": 107,
       "ref_image_size": "match",
       "first_frame": [
@@ -80,7 +80,7 @@
     }
   },
   "13": {
-    "class_type": "XingQi-MinimaxH3-Director",
+    "class_type": "XingQiHanTu-Director",
     "inputs": {
       "model": [
         "1",
@@ -100,9 +100,6 @@
       ],
       "mode": "mixed ｜ 混合编排（逐镜自选模式）",
       "plan": "{\"v\": 1, \"mode\": \"mixed\", \"shared\": {\"prompt\": \"\", \"ref_image_size\": \"match\", \"images\": []}, \"segments\": []}",
-      "width": 640,
-      "height": 384,
-      "fps": 24.0,
       "seed": 555,
       "steps": 4,
       "cfg": 1.0,
@@ -115,14 +112,18 @@
       "context_frames": "22",
       "seam_slack": 0.0,
       "keep_tail": true,
+      "run_mode": "all ｜ 一次性生成整片（全部镜头）",
       "run_list": "",
       "release_between": true,
       "release_before_decode": false,
-      "cache_name": "",
+      "cache_name": "ex06_cards",
       "still_cards": [
         "12",
         0
-      ]
+      ],
+      "resolution": "0.3 ｜ 736×416",
+      "aspect": "16:9 ｜ 宽屏",
+      "fps": "24 ｜ 原生 24fps（推荐）"
     }
   },
   "16": {
@@ -158,7 +159,7 @@
         "6",
         0
       ],
-      "filename_prefix": "xq_examples/cards_first_last",
+      "filename_prefix": "ex06_cards",
       "format": "auto",
       "codec": "auto"
     }
@@ -179,7 +180,7 @@
         "13",
         5
       ],
-      "filename_prefix": "xq_examples/cards_first_last_storyboard"
+      "filename_prefix": "ex06_cards_storyboard"
     }
   }
 }
