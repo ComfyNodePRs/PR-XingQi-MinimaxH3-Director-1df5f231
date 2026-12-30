@@ -19,7 +19,7 @@ See [`README_ZH.md`](README_ZH.md) for the Chinese overview and [`docs/使用教
 
 ## Install
 
-ComfyUI Manager → *Install from Git URL* → `https://github.com/<you>/XingQi-MinimaxH3-Director`, or clone into
+ComfyUI Manager → *Install from Git URL* → `https://github.com/xingqihantu/XingQi-MinimaxH3-Director`, or clone into
 `ComfyUI/custom_nodes/`. No extra pip packages are required beyond what ComfyUI already ships.
 
 Requires a ComfyUI build that includes the stock MiniMax H3 nodes (`comfy_extras/nodes_minimax_h3.py`).
