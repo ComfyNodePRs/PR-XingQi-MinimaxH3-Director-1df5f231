@@ -202,10 +202,15 @@ def normalize_plan(raw: dict, external_segments: list[dict] | None = None) -> di
             raise PlanError(f"公共参数里的{label}有 {len(shared[key])} 个，超过上限 {cap}")
 
     raw_segments = raw.get("segments")
-    if raw_segments is None:
-        raw_segments = [empty_segment()]
-    if not isinstance(raw_segments, list) or not raw_segments:
-        raise PlanError("计划里至少需要 1 个镜头（segments 为空）")
+    if external_segments is not None:
+        # Shot cards / decks take over the timeline, so an empty plan list is fine.
+        if not isinstance(raw_segments, list):
+            raw_segments = []
+    else:
+        if raw_segments is None:
+            raw_segments = [empty_segment()]
+        if not isinstance(raw_segments, list) or not raw_segments:
+            raise PlanError("计划里至少需要 1 个镜头（segments 为空）")
 
     segments: list[dict] = []
     for i, rseg in enumerate(raw_segments, start=1):
@@ -249,7 +254,7 @@ def normalize_plan(raw: dict, external_segments: list[dict] | None = None) -> di
             segments.append(seg)
 
     for seg in segments:
-        _validate_segment(seg, warnings)
+        _validate_segment(seg, warnings, shared)
 
     return {
         "v": PLAN_VERSION,
@@ -261,7 +266,7 @@ def normalize_plan(raw: dict, external_segments: list[dict] | None = None) -> di
     }
 
 
-def _validate_segment(seg: dict, warnings: list[str]) -> None:
+def _validate_segment(seg: dict, warnings: list[str], shared: dict | None = None) -> None:
     i = seg.get("index", "?")
     mode = seg["mode"]
     if seg.get("assets"):
@@ -275,8 +280,11 @@ def _validate_segment(seg: dict, warnings: list[str]) -> None:
         raise PlanError(f"第 {i} 镜是改写模式：必须指定源视频 source.file")
     if mode in (MODE_FIRST, MODE_FIRST_LAST) and (seg["refs"]["images"] or seg["refs"]["videos"] or seg["refs"]["audios"]):
         warnings.append(f"第 {i} 镜：定帧类模式不会使用参考素材（refs），已忽略")
-    if mode in SUBJECT_MODES and not seg["refs"]["images"] and not seg["refs"]["videos"] and not seg["refs"]["audios"]:
-        warnings.append(f"第 {i} 镜：主体类模式没有挂任何参考素材，将仅按提示词生成")
+    shared = shared or {}
+    has_shared = any(shared.get(k) for k in ("images", "videos", "audios"))
+    has_own = any(seg["refs"].get(k) for k in ("images", "videos", "audios"))
+    if mode == MODE_SUBJECT and not has_shared and not has_own:
+        warnings.append(f"第 {i} 镜：主体参考模式没有挂任何参考素材（公共或镜头），将仅按提示词生成")
 
 
 def effective_prompt(shared: dict, seg: dict) -> str:
