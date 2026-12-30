@@ -35,13 +35,13 @@
 
 **方式 A：ComfyUI Manager（推荐）**
 1. 打开 Manager → 「Install from Git URL」；
-2. 填入仓库地址 `https://github.com/xingqihantu/XingQi-MinimaxH3-Director`；
+2. 填入仓库地址 `https://github.com/xingqihantu/XingQiHanTu-Director`；
 3. 安装后重启 ComfyUI，按 `Ctrl+F5` 强制刷新页面。
 
 **方式 B：手动**
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/xingqihantu/XingQi-MinimaxH3-Director.git XingQiHanTu-Director
+git clone https://github.com/xingqihantu/XingQiHanTu-Director.git
 # 重启 ComfyUI
 ```
 无需额外 pip 依赖（只用 ComfyUI 自带的 torch / numpy / Pillow / PyAV）。

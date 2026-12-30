@@ -7,13 +7,13 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/xingqihantu/XingQi-MinimaxH3-Director"
-Homepage = "https://github.com/xingqihantu/XingQi-MinimaxH3-Director"
+Repository = "https://github.com/xingqihantu/XingQiHanTu-Director"
+Homepage = "https://github.com/xingqihantu/XingQiHanTu-Director"
 
 [tool.comfy]
 # Replace with the PublisherId shown on your Comfy Registry account before `comfy node publish`.
 PublisherId = "xingqihantu"
 DisplayName = "XingQiHanTu-Director"
-Icon = "https://raw.githubusercontent.com/xingqihantu/XingQi-MinimaxH3-Director/main/docs/images/logo.jpg"
+Icon = "https://raw.githubusercontent.com/xingqihantu/XingQiHanTu-Director/main/docs/images/logo.jpg"
 # Optional: restrict what gets packed when publishing.
 includes = ["xq_h3", "web", "docs", "example_workflows", "README.md", "README_ZH.md", "requirements.txt", "LICENSE"]
