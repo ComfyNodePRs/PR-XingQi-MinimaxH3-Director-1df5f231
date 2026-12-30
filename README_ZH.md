@@ -1,0 +1,58 @@
+# XingQi-MinimaxH3-Director
+
+> 星启 · MiniMax H3 织影台 —— 一个节点搞定「多镜头编排 → 生成 → 接续 → 重跑 → 二采」的原创 ComfyUI 插件。
+> 详细教程见 [`docs/使用教程.md`](docs/使用教程.md)。
+
+## 这个插件是什么
+
+`XingQi-MinimaxH3-Director` 是面向 MiniMax H3 的**计划驱动（plan-driven）多镜头工作室**。它本身不带模型，而是把 ComfyUI 官方自带的 H3 节点（`MiniMaxH3ImageToVideo` / `MiniMaxH3ReferenceToVideo` / `MiniMaxH3AddGuide` / `MiniMaxH3SigmaShift`）串成一条可按镜头编排的流水线：
+
+- 在节点内的「织影台」面板里排镜头：每镜写提示词、填秒数、挂首尾帧或参考素材；
+- 点一次运行，按镜头顺序生成画面 + 原生音轨，自动对齐 H3 的 17k+5 帧网格；
+- 镜头之间可「接续」（把上一镜末段钉进下一镜，或调松弛度放开重绘）；
+- 每个镜头单独落盘缓存，改哪镜只重跑哪镜；
+- 成片可再接 `XingQi-H3-SecondPass 精修二程` 做二采精修 / 放大。
+
+## 节点一览
+
+| 节点 | 作用 |
+|---|---|
+| **XingQi-MinimaxH3-Director** | 主节点：多镜头导演台（7 种编排模式、接续、缓存、按镜重跑、分镜板、运行报告） |
+| **XingQi-H3-SecondPass 精修二程** | 成片二采：保持尺寸精修 / 放大后二采 / 仅放大潜空间 |
+| **XingQi-H3-ConditionBake 条件烘焙** | 辅助节点：把提示词 + 首尾帧 / 参考图烘焙成 H3 条件与潜空间 |
+| **XingQi-H3-StillCard 定帧镜头卡** | 外部镜头卡：提示词 + 时长 + 可选首帧 / 尾帧（接 `still_cards`） |
+| **XingQi-H3-SubjectCard 主体镜头卡** | 外部镜头卡：提示词 + 参考图 ≤9 / 参考视频 ≤3 / 参考音频 ≤3（接 `subject_cards`） |
+| **XingQi-H3-Deck 镜头叠** | 把多张镜头卡按 `deck_1…deck_8` 拼成一条镜头叠 |
+
+## 安装
+
+**方式 A：ComfyUI Manager（推荐）**
+1. 打开 Manager → 「Install from Git URL」（或 Custom Nodes Manager 搜索 `XingQi-MinimaxH3-Director`）；
+2. 填入仓库地址 `https://github.com/<你的账号>/XingQi-MinimaxH3-Director`；
+3. 安装后重启 ComfyUI，按 `Ctrl+F5` 强制刷新页面。
+
+**方式 B：手动**
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/<你的账号>/XingQi-MinimaxH3-Director.git
+# 重启 ComfyUI
+```
+无需额外 pip 依赖（只用 ComfyUI 自带的 torch / numpy / Pillow / PyAV）。
+
+## 前置要求
+
+- ComfyUI 已内置官方 MiniMax H3 节点（`comfy_extras/nodes_minimax_h3.py`，含 `MiniMaxH3ImageToVideo`、`MiniMaxH3ReferenceToVideo`、`MiniMaxH3AddGuide`、`MiniMaxH3SigmaShift`）。本插件在实机验证时使用的版本是 ComfyUI 0.50.0。
+- H3 模型文件按官方放置：UNET 放 `models/diffusion_models/`，CLIP（type 选 `minimax`）放 `models/text_encoders/`，视频 VAE 与音频 VAE 放 `models/vae/`。
+- UNET 选择：**纯文 / 首帧 / 首尾**（以及定帧镜头卡）用 `fl2va`；**主体参考 / 视频改写 / 参考改写**（以及主体镜头卡）用 `ref2va`。
+
+## 30 秒上手
+
+1. 新建工作流：`UNETLoader`（fl2va）→ `CLIPLoader`（type=minimax）→ 两个 `VAELoader`（视频 VAE、音频 VAE）。
+2. 添加 **XingQi-MinimaxH3-Director**，把 `model / video_vae / audio_vae / clip` 接上。
+3. `mode` 选「混合编排」或某个固定模式；在节点下方「织影台」面板里给第 1 镜写上提示词、秒数（默认 5 秒）。
+4. 输出 `frames → Create Video.images`、`sound → Create Video.audio`、`fps → Create Video.fps` → `Save Video`；`report → Preview Any` 看报告。
+5. Queue 一次即可。
+
+## 许可
+
+插件代码为 MIT 许可。MiniMax H3 模型权重遵循其自身的社区许可，插件许可不覆盖模型许可。
